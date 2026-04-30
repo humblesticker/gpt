@@ -1,18 +1,41 @@
-from typing import Any
-import re 
-from SimpleTokenizerV1 import SimpleTokenizerV1
+import torch
+import tiktoken
+from torch.utils.data import DataLoader
+from GPTDatasetV1 import GPTDatasetV1
+
+def create_dataloader_v1(txt, batch_size=4, max_length=256, stride=128, shuffle=True, drop_last=True, num_workers=0):
+    tokenizer = tiktoken.get_encoding("gpt2")
+    dataset = GPTDatasetV1(txt, tokenizer, max_length, stride)
+    dataloader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=shuffle,
+        drop_last=drop_last,
+        num_workers=num_workers,
+    )
+    return dataloader
 
 with open("the-verdict.txt", "r", encoding="utf-8") as f:
     raw_text = f.read()
-    preprocessed = re.split(r'([,.:;?_!"()\']|--|\s)', raw_text)
-    preprocessed = [item.strip() for item in preprocessed if item.strip()]
 
-    all_tokens = sorted(set[str](preprocessed))
-    all_tokens.extend(["<|endoftext|>", "<|unk|>"])
-    vocab = {token: integer for integer, token in enumerate[str](all_tokens)}
+    vocab_size = 50257
+    output_dim = 256
+    token_embedding_layer = torch.nn.Embedding(vocab_size, output_dim)
+    
+    max_length = 4
+    dataloader = create_dataloader_v1(
+        raw_text, batch_size=8, max_length=max_length, stride=max_length, shuffle=False
+    )
+    data_iter = iter(dataloader)
 
-    tokenizer = SimpleTokenizerV1(vocab)
-    text1 = "Hello, do you like tea?"
-    text2 = "In the sunlit terraces of the palace."
-    text = " <|endoftext|> ".join((text1, text2))
-    print(tokenizer.decode(tokenizer.encode(text)))
+    inputs, targets = next(data_iter)
+    token_embeddings = token_embedding_layer(inputs)
+    
+    context_length = max_length
+    pos_embedding_layer = torch.nn.Embedding(context_length, output_dim)
+    pos_embeddings = pos_embedding_layer(torch.arange(context_length))
+    print(pos_embeddings)
+    print(token_embeddings)
+    
+    input_embeddings = token_embeddings + pos_embeddings
+    print(input_embeddings)
